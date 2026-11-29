@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Risco de evasão</title>
+<style>
+  :root { --alto:#c62828; --medio:#e6a100; --baixo:#2e7d32; --fundo:#f5f6f8; --texto:#1c2430; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--fundo); color:var(--texto); padding:24px; }
+  main { max-width:960px; margin:auto; }
+  h1 { margin:0 0 4px; } p.sub { margin:0 0 20px; color:#5b6573; }
+  .resumo { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px; }
+  .resumo button { flex:1; min-width:150px; padding:16px; border:0; border-radius:10px; color:#fff; font-size:15px; cursor:pointer; text-align:left; }
+  .resumo b { display:block; font-size:32px; }
+  .resumo button:focus-visible, tr:focus-visible { outline:3px solid #1c2430; }
+  table { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; }
+  th, td { padding:10px 12px; text-align:left; border-bottom:1px solid #e6e9ee; }
+  tr.aluno { cursor:pointer; } tr.aluno:hover { background:#eef2f7; }
+  .tag { padding:3px 10px; border-radius:99px; color:#fff; font-size:13px; white-space:nowrap; }
+  .alto { background:var(--alto); } .medio { background:var(--medio); } .baixo { background:var(--baixo); }
+  #detalhe { background:#fff; border-radius:10px; padding:16px; margin-top:16px; display:none; }
+  #detalhe svg { width:100%; max-width:420px; height:auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Alunos em risco de abandonar o curso</h1>
+  <p class="sub">Clique em um grupo para filtrar. Clique em um aluno para ver a evolução dele mês a mês.</p>
+  <div class="resumo" id="resumo"></div>
+  <div id="detalhe"></div>
+  <table>
+    <thead><tr><th>Aluno</th><th>Curso</th><th>Situação</th><th>Principal motivo</th></tr></thead>
+    <tbody id="lista"></tbody>
+  </table>
+</main>
+<script>
+const NOMES = { alto: "🔴 Risco alto", medio: "🟡 Atenção", baixo: "🟢 Tranquilos" };
+const ROTULO = { alto: "Risco alto", medio: "Atenção", baixo: "Tranquilo" };
+let alunos = [], filtro = null;
+
+fetch("/api/alunos").then(r => r.json()).then(d => { alunos = d; desenhar(); });
+
+function desenhar() {
+  document.getElementById("resumo").innerHTML = ["alto", "medio", "baixo"].map(n =>
+    `<button class="${n}" onclick="filtrar('${n}')"><b>${alunos.filter(a => a.nivel === n).length}</b>${NOMES[n]}</button>`).join("");
+  const mostrar = alunos.filter(a => !filtro || a.nivel === filtro);
+  document.getElementById("lista").innerHTML = mostrar.map(a =>
+    `<tr class="aluno" tabindex="0" onclick="detalhar(${a.id}, '${a.nome}')">
+       <td>${a.nome}</td><td>${a.curso}</td>
+       <td><span class="tag ${a.nivel}">${ROTULO[a.nivel]} (${Math.round(a.risco * 100)}%)</span></td>
+       <td>${a.motivo}</td></tr>`).join("");
+}
+function filtrar(n) { filtro = filtro === n ? null : n; desenhar(); }
+
+function detalhar(id, nome) {
+  fetch("/api/historico?id=" + id).then(r => r.json()).then(h => {
+    const x = i => 30 + i * 50, y = v => 110 - v * 1;               // frequência (0-100%) -> altura
+    const linha = h.map((p, i) => `${x(i)},${y(p.frequencia)}`).join(" ");
+    const pontos = h.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.frequencia)}" r="3"/><text x="${x(i)}" y="128" font-size="10" text-anchor="middle">Mês ${p.mes}</text>`).join("");
+    const box = document.getElementById("detalhe");
+    box.style.display = "block";
+    box.innerHTML = `<b>${nome}</b> — frequência nas aulas (%) ao longo dos meses<br>
+      <svg viewBox="0 0 300 135"><polyline points="${linha}" fill="none" stroke="#1c2430" stroke-width="2"/>${pontos}</svg>`;
+    box.scrollIntoView({ behavior: "smooth" });
+  });
+}
+</script>
+</body>
+</html>
