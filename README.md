@@ -1,158 +1,71 @@
-# 🎓 Sistema Inteligente de Previsão de Evasão Escolar
+# Previsão de Evasão Escolar
 
-Sistema que usa **Machine Learning** para identificar, de forma antecipada, alunos com maior chance de abandonar os estudos, apoiando a equipe pedagógica a agir antes que o problema aconteça.
+Sistema que prevê quais alunos têm maior risco de abandonar o curso e mostra o resultado em um dashboard simples, com semáforo e o principal motivo do alerta.
 
-> ⚠️ Os dados deste repositório são **fictícios** (gerados por script) e servem apenas para fins de estudo.
+O modelo usa o histórico de 6 meses de cada aluno (frequência, notas, atraso na mensalidade e acessos à plataforma). Além da média, ele analisa a **tendência** de cada indicador, ou seja, se está melhorando ou piorando mês a mês.
 
----
+## Como funciona
 
-## 📌 Sobre o projeto
+| Camada | Tecnologia | O que faz |
+|---|---|---|
+| Banco de dados | SQLite (`evasao.db`) | Guarda alunos, histórico mensal e previsões |
+| Machine Learning | Python, pandas, scikit-learn | Gera 500 alunos simulados, treina o modelo e grava o risco de cada um |
+| Backend | Java (`HttpServer` nativo + SQLite JDBC) | Lê o banco e entrega os dados em JSON |
+| Frontend | HTML, CSS e JavaScript | Dashboard com 🔴 risco alto, 🟡 atenção e 🟢 tranquilo |
 
-A escola cadastra os dados dos alunos (faltas, notas, reprovações etc.). Um modelo de **Random Forest**, treinado com alunos do passado, calcula a **probabilidade de evasão** dos alunos atuais. O resultado aparece em um **dashboard** com os alunos classificados por nível de risco:
-
-| Nível | Probabilidade |
-|-------|---------------|
-| 🔴 ALTO | 70% ou mais |
-| 🟠 MÉDIO | de 40% a 69% |
-| 🟢 BAIXO | menos de 40% |
-
----
-
-## 🛠️ Tecnologias
-
-| Camada | Tecnologia | Função |
-|--------|-----------|--------|
-| Banco de dados | PostgreSQL | Guarda os dados dos alunos |
-| Machine Learning | Python, pandas, scikit-learn | Treina o modelo |
-| API do modelo | FastAPI | Entrega a previsão |
-| Back-end | Java 17 + Spring Boot | Regras de negócio e comunicação |
-| Front-end | React + Vite + Recharts | Dashboard com gráfico e tabela |
-
----
-
-## 🧩 Como as partes se conectam
+## Estrutura do projeto
 
 ```
-[React]  →  [Java Spring Boot]  →  [PostgreSQL]
- (tela)          (back-end)         (dados)
-                     ↓
-               [Python FastAPI]
-              (modelo de previsão)
+projeto_evasao/
+├── treinar.py      # cria o banco, gera dados, treina o modelo
+├── Servidor.java   # backend
+├── index.html      # dashboard
+└── evasao.db       # banco de dados (gerado pelo treinar.py)
 ```
 
----
+## Como rodar
 
-## 📁 Estrutura de pastas
+### 1. Requisitos
+- Python 3.9 ou mais novo
+- Java 17 ou mais novo (JDK)
+- Bibliotecas Python: `pip install pandas numpy scikit-learn`
+- Driver do SQLite para Java: baixe o arquivo `sqlite-jdbc-3.54.1.0.jar` na página de [releases do sqlite-jdbc](https://github.com/xerial/sqlite-jdbc/releases) e coloque na pasta do projeto (o `.jar` não está incluído neste repositório)
 
+### 2. Gerar os dados e treinar o modelo
 ```
-evasao/
-├── database/
-│   └── schema.sql          # cria a tabela de alunos
-├── ml/
-│   ├── gerar_dados.py      # gera dados fictícios
-│   ├── treinar.py          # treina e salva o modelo
-│   └── api_modelo.py       # API que devolve a previsão
-├── backend/                # projeto Spring Boot
-└── frontend/               # projeto React
+python treinar.py
 ```
+O comando cria o `evasao.db` e mostra o relatório de desempenho do modelo.
 
----
-
-## ✅ Pré-requisitos
-
-- Python 3.10+
-- Java 17+ e Maven
-- Node.js 18+
-- PostgreSQL
-
----
-
-## 🚀 Como executar
-
-### 1. Banco de dados
-```sql
-CREATE DATABASE evasao;
+### 3. Ligar o servidor
 ```
-Depois, execute o arquivo `database/schema.sql` dentro do banco criado.
-
-### 2. Machine Learning
-```bash
-cd ml
-pip install pandas scikit-learn sqlalchemy psycopg2-binary joblib fastapi uvicorn numpy
-
-python gerar_dados.py     # insere 1.000 alunos fictícios
-python treinar.py         # treina o modelo e cria o modelo_evasao.pkl
-uvicorn api_modelo:app --port 8000
+java -cp sqlite-jdbc-3.54.1.0.jar Servidor.java
 ```
-Teste em: http://localhost:8000/docs
+Os avisos `WARNING` que aparecem no terminal são normais e não afetam o funcionamento.
 
-### 3. Back-end
-```bash
-cd backend
-mvn spring-boot:run
-```
-Teste em: http://localhost:8080/api/riscos
+### 4. Abrir o dashboard
+Acesse **http://localhost:8080** no navegador.
 
-### 4. Front-end
-```bash
-cd frontend
-npm install
-npm run dev
-```
-Acesse: http://localhost:5173
+- Clique em um cartão colorido para filtrar os alunos por nível de risco.
+- Clique em um aluno para ver a evolução da frequência dele mês a mês.
 
-> 💡 Lembre-se de trocar `SUA_SENHA` pela senha do seu PostgreSQL nos arquivos `gerar_dados.py`, `treinar.py` e `application.properties`.
+## Sobre o modelo
 
----
+- **Algoritmo:** Gradient Boosting (`GradientBoostingClassifier`)
+- **Dados:** 500 alunos simulados, 80% para treino e 20% para teste
+- **Variáveis:** média e tendência de frequência, notas, atraso na mensalidade e acessos, mais se o aluno trabalha
 
-## 🔌 Endpoints do back-end
+### Resultado no teste (100 alunos que o modelo não viu)
 
-| Método | Rota | O que faz |
-|--------|------|-----------|
-| GET | `/api/alunos` | Lista todos os alunos |
-| POST | `/api/alunos` | Cadastra um aluno |
-| GET | `/api/riscos` | Lista alunos atuais com probabilidade e nível de risco |
+| Classe | Precision | Recall |
+|---|---|---|
+| Permanece | 0,86 | 0,80 |
+| Evade | 0,59 | 0,69 |
 
----
+Acerto geral de **77%**. O modelo identifica cerca de 7 em cada 10 alunos que realmente evadiriam. O sinal mais importante é a **frequência caindo mês a mês**, com cerca de 62% do peso da decisão.
 
-## 🤖 Sobre o modelo
+## Limitações
 
-- **Algoritmo:** Random Forest (200 árvores de decisão votando juntas)
-- **Tipo de problema:** classificação (evadiu / não evadiu)
-- **Dados:** tabulares, "foto" do aluno em um único momento (não temporais)
-- **Características usadas:** idade, % de faltas, média de notas, reprovações, renda familiar, se trabalha, distância da escola e participação em atividades
-- **Métrica principal:** *recall*, pois é pior deixar passar um aluno em risco do que alertar um a mais
-
----
-
-## ⚖️ Ética e LGPD
-
-- O sistema serve para **acolher e apoiar** o aluno, nunca para punir ou rotular.
-- Dados de menores são sensíveis: **anonimize** nomes e restrinja o acesso.
-- Evite usar informações que só existem depois da evasão (vazamento de dados).
-- A previsão é uma **probabilidade**, não uma certeza. A decisão final é sempre humana.
-
----
-
-## 🔭 Próximos passos
-
-- [ ] Usar dados reais (escola, secretaria, Censo Escolar/INEP)
-- [ ] Adicionar dados temporais (notas e faltas por bimestre e tendência)
-- [ ] Testar outros modelos (XGBoost, Regressão Logística)
-- [ ] Explicar as previsões com SHAP
-- [ ] Criar formulário de cadastro no React
-- [ ] Retreinar o modelo periodicamente
-
----
-
-## 👤 Autor
-
-**Seu Nome**
-Curso / Instituição: _preencha aqui_
-Contato: _seu e-mail ou LinkedIn_
-
----
-
-## 📄 Licença
-
-Projeto acadêmico, de uso livre para estudo.
+- Os dados são **simulados**, então o modelo descobre padrões criados pelo próprio gerador. Para uso real, basta trocar a geração de dados do `treinar.py` por dados reais da instituição.
+- O dashboard mostra o risco de todos os 500 alunos, incluindo os usados no treino. O número confiável de desempenho é o do relatório de teste.
+- Parte dos alertas é falso alarme (precision de 0,59 para evasão), o que é aceitável em um sistema de prevenção.
